@@ -87,6 +87,8 @@
   .chip{font-family:var(--f-mono);font-size:11.5px;font-weight:600;padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);white-space:nowrap}
   .chip b{color:var(--text);font-weight:700}
   .chip.cy{color:var(--cyan);border-color:rgba(34,211,238,.3)}
+  .chip.er{color:#FDA4AF;border-color:rgba(244,63,94,.35)}
+  .chip.er b{color:#FECDD3}
 
   /* Escalera */
   .ladder{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 2px 14px;scrollbar-width:thin;scrollbar-color:#1f2937 transparent}
@@ -302,7 +304,7 @@
 
   <!-- Teclado en pantalla -->
   <div class="kb" id="kb" aria-label="Teclado"></div>
-  <footer class="foot">Mutabra v1.1 · hecho por <a href="#" onclick="return false">Witonet dev</a></footer>
+  <footer class="foot">Mutabra v1.2 · hecho por <a href="#" onclick="return false">Witonet dev</a></footer>
 </div>
 
 <div id="toasts" aria-live="assertive"></div>
@@ -619,7 +621,7 @@ const Game = {
 
   newState(puzzle, meta) {
     return { puzzle, meta, chain: [puzzle.start], buffer: puzzle.start.split(''), cursor: null,
-      hints: 0, hint: null, finished: false, won: false, gaveUp: false, recorded: false, anim: -1, lastError: null };
+      hints: 0, hint: null, finished: false, won: false, gaveUp: false, recorded: false, anim: -1, lastError: null, errors: 0 };
   },
 
   setMode(mode) {
@@ -642,7 +644,7 @@ const Game = {
     const st = this.newState(puzzle, { mode: 'daily', date: key, number: U.dailyNumber() });
     const sv = Store.get('daily', null);
     if (sv && sv.date === key && Array.isArray(sv.chain) && sv.chain[0] === puzzle.start) {
-      Object.assign(st, { chain: sv.chain, hints: sv.hints | 0, finished: !!sv.finished, won: !!sv.won, gaveUp: !!sv.gaveUp, recorded: !!sv.recorded });
+      Object.assign(st, { chain: sv.chain, hints: sv.hints | 0, errors: sv.errors | 0, finished: !!sv.finished, won: !!sv.won, gaveUp: !!sv.gaveUp, recorded: !!sv.recorded });
       st.buffer = st.chain[st.chain.length - 1].split('');
     }
     return st;
@@ -650,7 +652,7 @@ const Game = {
   persistDaily() {
     const s = this.s;
     if (!s || s.meta.mode !== 'daily') return;
-    Store.set('daily', { date: s.meta.date, chain: s.chain, hints: s.hints, finished: s.finished, won: s.won, gaveUp: s.gaveUp, recorded: s.recorded });
+    Store.set('daily', { date: s.meta.date, chain: s.chain, hints: s.hints, errors: s.errors, finished: s.finished, won: s.won, gaveUp: s.gaveUp, recorded: s.recorded });
   },
 
   newPractice(silent) {
@@ -741,6 +743,8 @@ const Game = {
   },
   reject(msg, cells, info) {
     this.s.lastError = info;
+    this.s.errors++;                     // contador de jugadas inválidas
+    this.persistDaily();
     Sound.err(); Toast.show(`${msg} <span style="color:#FDA4AF">Toca el bombillo rojo para ver por qué.</span>`, 'err', 3000);
     this.render();
     const bulb = document.querySelector('.bulb');
@@ -912,7 +916,8 @@ const Game = {
       return '⬛';
     }).join('')).join('\n');
     const hints = s.hints ? `💡 ${s.hints} pista${s.hints > 1 ? 's' : ''}` : '🧠 Sin pistas';
-    return `${head}\n${res}\n${hints}\n\n${grid}\n\nMutabra by Witonet dev`;
+    const errs = s.errors ? `❌ ${s.errors} error${s.errors > 1 ? 'es' : ''}` : '🎯 Sin errores';
+    return `${head}\n${res}\n${hints} · ${errs}\n\n${grid}\n\nMutabra by Witonet dev`;
   },
   async copyShare() {
     const text = this.shareText();
@@ -945,7 +950,7 @@ const Game = {
         <h2 class="mt-1">${s.won ? '¡Mutación completa!' : 'Reto revelado'}</h2>
         ${s.won ? starsHTML : ''}
         <div class="flex justify-center gap-2 mt-4">
-          <span class="chip">Pasos <b>${steps}</b></span><span class="chip cy">Par <b>${p.par}</b></span><span class="chip">Pistas <b>${s.hints}</b></span>
+          <span class="chip">Pasos <b>${steps}</b></span><span class="chip cy">Par <b>${p.par}</b></span><span class="chip">Pistas <b>${s.hints}</b></span><span class="chip ${s.errors ? 'er' : ''}">Errores <b>${s.errors}</b></span>
         </div>
         <p class="mt-3 mb-0">${msg}</p>
       </div>
@@ -1029,6 +1034,7 @@ const Game = {
       <span class="chip cy">Par <b>${p.par}</b></span>
       <span class="chip">Pasos <b>${steps}</b></span>
       <span class="chip">Pistas <b>${s.hints}</b></span>
+      <span class="chip ${s.errors ? 'er' : ''}">Errores <b>${s.errors}</b></span>
       <span class="chip">${s.won ? '<b style="color:#6EE7B7">Completado</b>' : s.gaveUp ? '<b style="color:#FDA4AF">Revelado</b>' : `Faltan <b>${away}</b> letra${away !== 1 ? 's' : ''}`}</span>`;
     U.$('#hint-cnt').textContent = s.hints;
     U.$('#btn-undo').disabled = s.finished || s.chain.length < 2;
