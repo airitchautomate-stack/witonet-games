@@ -117,6 +117,16 @@
   .ellipsis{text-align:center;font-family:var(--f-mono);font-size:11px;color:var(--dim);margin:6px 0 2px}
   .rung.won .tile{animation:winPop .5s cubic-bezier(.3,1.6,.5,1) both}
   .changes{font-family:var(--f-mono);font-size:10.5px;font-weight:700}
+  /* Bombillo rojo de error */
+  .bulb{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#F43F5E;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.5);animation:bulbGlow 1.6s ease-in-out infinite}
+  .bulb svg{width:20px;height:20px}
+  .bulb:hover{background:rgba(244,63,94,.2)}
+  .bulb.pop{animation:bulbPop .45s cubic-bezier(.3,1.6,.5,1),bulbGlow 1.6s ease-in-out .45s infinite}
+  .bulb.static{width:44px;height:44px;flex:none;animation:none;box-shadow:0 0 22px rgba(244,63,94,.35)}
+  .bulb.static svg{width:24px;height:24px}
+  .tile.bad{background:rgba(244,63,94,.14);border-color:rgba(244,63,94,.85);color:#FDA4AF}
+  @keyframes bulbGlow{0%,100%{box-shadow:0 0 0 0 rgba(244,63,94,0)}50%{box-shadow:0 0 0 4px rgba(244,63,94,.18),0 0 18px rgba(244,63,94,.45)}}
+  @keyframes bulbPop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
   .changes.one{color:var(--mut)} .changes.many{color:var(--bad)} .changes.zero{color:var(--dim)}
 
   .enter{animation:rungIn .42s cubic-bezier(.2,.9,.25,1.15) both}
@@ -292,7 +302,7 @@
 
   <!-- Teclado en pantalla -->
   <div class="kb" id="kb" aria-label="Teclado"></div>
-  <footer class="foot">Mutabra v1.0 · hecho por <a href="#" onclick="return false">Witonet dev</a></footer>
+  <footer class="foot">Mutabra v1.1 · hecho por <a href="#" onclick="return false">Witonet dev</a></footer>
 </div>
 
 <div id="toasts" aria-live="assertive"></div>
@@ -583,6 +593,7 @@ const ICON = {
   play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
   soundOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.3 6.3a8.4 8.4 0 0 1 0 11.4"/></svg>',
   soundOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>',
+  bulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2h5c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3Z" fill="currentColor" fill-opacity=".25"/><path d="M12 7v3.5M12 12.6h.01"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6H9l-6 6 6 6h11a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1Z"/><path d="m16 10-4 4m0-4 4 4"/></svg>',
 };
 
@@ -608,7 +619,7 @@ const Game = {
 
   newState(puzzle, meta) {
     return { puzzle, meta, chain: [puzzle.start], buffer: puzzle.start.split(''), cursor: null,
-      hints: 0, hint: null, finished: false, won: false, gaveUp: false, recorded: false, anim: -1 };
+      hints: 0, hint: null, finished: false, won: false, gaveUp: false, recorded: false, anim: -1, lastError: null };
   },
 
   setMode(mode) {
@@ -709,27 +720,31 @@ const Game = {
     const s = this.s; if (s.finished) return;
     const word = s.buffer.join('');
     const prev = this.current;
-    const fail = (msg, cells) => { this.reject(msg, cells); };
+    const attempt = s.buffer.slice();
+    const fail = (kind, msg, cells) => this.reject(msg, cells, { kind, attempt, prev, cells: cells.filter(i => i >= 0), step: s.chain.length });
 
     if (s.buffer.some(c => !c) || word.length !== s.puzzle.target.length)
-      return fail(`Completa las ${this.len} letras antes de mutar.`, s.buffer.map((c, i) => !c ? i : -1));
+      return fail('incomplete', `Completa las ${this.len} letras antes de mutar.`, s.buffer.map((c, i) => !c ? i : -1));
     const h = U.hamming(word, prev);
     const diffCells = s.buffer.map((c, i) => c !== prev[i] ? i : -1);
-    if (h === 0) return fail('Cambia una letra para mutar la palabra.', []);
-    if (h > 1) return fail(`Solo puedes cambiar <b>una</b> letra (cambiaste ${h}).`, diffCells);
-    if (s.chain.includes(word)) return fail(`<b>${U.up(word)}</b> ya está en tu cadena.`, diffCells);
-    if (!Lexicon.has(word)) return fail(`<b>${U.up(word)}</b> no está en el diccionario.`, diffCells);
+    if (h === 0) return fail('same', 'Cambia una letra para mutar la palabra.', []);
+    if (h > 1) return fail('multi', `Solo puedes cambiar <b>una</b> letra (cambiaste ${h}).`, diffCells);
+    if (s.chain.includes(word)) return fail('repeat', `<b>${U.up(word)}</b> ya está en tu cadena.`, diffCells);
+    if (!Lexicon.has(word)) return fail('notword', `<b>${U.up(word)}</b> no está en el diccionario.`, diffCells);
 
     s.chain.push(word);
-    s.cursor = null; s.hint = null; s.anim = s.chain.length - 1;
+    s.cursor = null; s.hint = null; s.lastError = null; s.anim = s.chain.length - 1;
     if (word === s.puzzle.target) return this.win();
     Sound.ok();
     this.persistDaily();
     this.render();
   },
-  reject(msg, cells) {
-    Sound.err(); Toast.show(msg, 'err');
+  reject(msg, cells, info) {
+    this.s.lastError = info;
+    Sound.err(); Toast.show(`${msg} <span style="color:#FDA4AF">Toca el bombillo rojo para ver por qué.</span>`, 'err', 3000);
     this.render();
+    const bulb = document.querySelector('.bulb');
+    if (bulb) { bulb.classList.remove('pop'); void bulb.offsetWidth; bulb.classList.add('pop'); }
     const row = document.querySelector('.rung.active');
     if (!row) return;
     cells.filter(i => i >= 0).forEach(i => row.querySelectorAll('.tile')[i]?.classList.add('err'));
@@ -737,9 +752,78 @@ const Game = {
     if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
   },
 
+  /**
+   * Bombillo rojo: explica en detalle por qué la última jugada no fue válida,
+   * con la palabra anterior, el intento marcado y un consejo accionable.
+   */
+  explainError() {
+    const s = this.s, e = s.lastError; if (!e) return;
+    const lx = Lexicon.get(this.len), L = this.len, prev = e.prev, att = e.attempt;
+    const W = w => `<b class="font-mono tracking-[.08em]">${U.esc(U.up(w))}</b>`;
+    const used = new Set(s.chain);
+    const row = (letters, mark) => `<div class="tiles">${letters.map((c, k) => `<span class="tile ${mark(k, c)}">${U.esc(c || '')}</span>`).join('')}</div>`;
+    /** Palabras válidas y no usadas que salen de prev cambiando solo la posición pos. */
+    const optionsAt = pos => lx.adj[lx.index.get(prev)].map(i => lx.words[i]).filter(w => !used.has(w) && w[pos] !== prev[pos] && w.slice(0, pos) === prev.slice(0, pos) && w.slice(pos + 1) === prev.slice(pos + 1));
+    let title = '', rule = '', body = '', tip = '';
+    const changes = e.cells.map(k => `<li>Casilla ${k + 1}: ${W(prev[k])} → ${W(att[k])}</li>`).join('');
+
+    if (e.kind === 'incomplete') {
+      const empty = att.map((c, k) => !c ? k + 1 : 0).filter(Boolean);
+      title = 'Faltan letras';
+      rule = `Regla de longitud: cada palabra debe tener exactamente ${L} letras, igual que la objetivo.`;
+      body = `Dejaste vacía${empty.length > 1 ? 's las casillas' : ' la casilla'} ${empty.join(', ')}. Una palabra incompleta no se puede comparar con la anterior ni buscar en el diccionario.`;
+      tip = 'Toca la casilla vacía y elige una letra, o pulsa Esc para restaurar la fila.';
+    } else if (e.kind === 'same') {
+      title = 'No cambiaste ninguna letra';
+      rule = 'Regla de mutación: en cada turno cambia exactamente una letra (distancia de Hamming igual a 1).';
+      body = `La fila es idéntica a la palabra anterior, ${W(prev)}. Si la aceptáramos sería un paso que no avanza nada.`;
+      tip = 'Toca la casilla que quieres cambiar y luego la nueva letra en el teclado.';
+    } else if (e.kind === 'multi') {
+      const singles = e.cells.map(k => { const w = prev.slice(0, k) + att[k] + prev.slice(k + 1); return { k, w, ok: Lexicon.has(w) && !used.has(w) }; });
+      const good = singles.filter(x => x.ok);
+      title = `Cambiaste ${e.cells.length} letras a la vez`;
+      rule = 'Regla de mutación: solo una letra por turno. La distancia de Hamming entre una palabra y la siguiente debe ser exactamente 1.';
+      body = `Comparado con ${W(prev)}, tu intento tiene estos cambios:<ul class="mt-1 mb-0 pl-5 list-disc">${changes}</ul>`;
+      tip = good.length
+        ? `Hazlo en pasos separados. Si te quedas con un solo cambio, ${good.map(x => `${W(x.w)} (casilla ${x.k + 1})`).join(' o ')} sí es válida.`
+        : 'Hazlo en pasos separados. Ojo: ninguno de esos cambios por separado forma una palabra válida, así que necesitas otro camino.';
+    } else if (e.kind === 'repeat') {
+      const word = att.join(''), at = s.chain.indexOf(word);
+      title = 'Esa palabra ya la usaste';
+      rule = 'Regla de cadena: no se pueden repetir palabras dentro de la misma partida.';
+      body = `${W(word)} ya aparece en tu escalera ${at === 0 ? 'como palabra de inicio' : `en el paso ${String(at).padStart(2, '0')}`}. Volver ahí crearía un ciclo: sumarías pasos sin acercarte al objetivo.`;
+      tip = 'Si quieres regresar a ese punto, usa Deshacer: así el paso no cuenta.';
+    } else if (e.kind === 'notword') {
+      const word = att.join(''), pos = e.cells[0], opts = optionsAt(pos);
+      title = 'No está en el diccionario';
+      rule = `Regla de existencia: cada paso debe ser una palabra válida en español de ${L} letras. Las tildes no importan y la Ñ cuenta como letra propia.`;
+      body = `${W(word)} no aparece en el diccionario de Mutabra. Puede ser un nombre propio, una sigla, un extranjerismo o una palabra muy poco común.`;
+      tip = opts.length
+        ? `La idea de cambiar la casilla ${pos + 1} sí tiene salida: desde ${W(prev)} hay ${opts.length} palabra${opts.length > 1 ? 's' : ''} válida${opts.length > 1 ? 's' : ''} cambiando solo esa letra. Prueba otra letra en esa casilla.`
+        : `Cambiando solo la casilla ${pos + 1} de ${W(prev)} no se forma ninguna palabra válida que no hayas usado. Prueba con otra casilla.`;
+    }
+
+    const markPrev = k => e.cells.includes(k) ? 'mut' : '';
+    const markAtt = k => e.cells.includes(k) || (e.kind === 'incomplete' && !att[k]) ? 'bad' : '';
+    Modal.open(`
+      <div class="flex items-center gap-3 pr-10">
+        <span class="bulb on static" aria-hidden="true">${ICON.bulb}</span>
+        <div><div class="font-mono text-[11px] tracking-[.14em] uppercase" style="color:#FDA4AF">Jugada no válida</div><h2>${title}</h2></div>
+      </div>
+      <div class="legend-tile grid gap-2 mt-4 justify-items-center">
+        <div class="flex items-center gap-3"><span class="rung-label">ANT</span>${row(prev.split(''), markPrev)}</div>
+        <div class="flex items-center gap-3"><span class="rung-label" style="color:#FDA4AF">TÚ</span>${row(att, markAtt)}</div>
+      </div>
+      <p class="mt-4 mb-0 text-[13px]" style="color:#A5B4FC">${rule}</p>
+      <div class="mt-2 text-[14px] leading-relaxed text-slate-200">${body}</div>
+      <div class="mt-3 p-3 rounded-xl text-[13.5px] leading-relaxed" style="background:rgba(34,211,238,.07);border:1px solid rgba(34,211,238,.25);color:#CFFAFE"><b>Qué hacer:</b> ${tip}</div>
+      <button class="btn btn-primary w-full mt-4" data-close>Entendido</button>`);
+    Sound.select();
+  },
+
   undo() {
     const s = this.s; if (s.finished || s.chain.length < 2) return;
-    s.chain.pop(); s.buffer = this.current.split(''); s.cursor = null; s.hint = null;
+    s.chain.pop(); s.buffer = this.current.split(''); s.cursor = null; s.hint = null; s.lastError = null;
     Sound.back(); this.persistDaily(); this.render();
   },
 
@@ -914,7 +998,7 @@ const Game = {
       <div class="grid gap-1.5 text-[13px] text-slate-300">
         <div class="flex gap-2 items-center"><span class="w-3 h-3 rounded" style="background:#10B981"></span>Letra que ya coincide con el objetivo en su posición.</div>
         <div class="flex gap-2 items-center"><span class="w-3 h-3 rounded" style="background:#F59E0B"></span>Letra que acaba de mutar en ese paso.</div>
-        <div class="flex gap-2 items-center"><span class="w-3 h-3 rounded" style="background:#F43F5E"></span>Movimiento no válido.</div>
+        <div class="flex gap-2 items-center"><span class="w-3 h-3 rounded" style="background:#F43F5E"></span>Movimiento no válido. Toca el bombillo rojo para ver por qué.</div>
       </div>
       <p class="text-[13px]"><b>Tocar para mutar:</b> toca la casilla que quieres cambiar y pulsa la nueva letra. También puedes escribir libremente, usar <kbd>⌫</kbd>, flechas y <kbd>Enter</kbd>. <kbd>Esc</kbd> restaura la fila.</p>
       <p class="text-[13px]">No se repiten palabras, las tildes no importan y la Ñ cuenta como letra propia. El <b>Par</b> es el mínimo exacto de pasos, calculado con BFS: igualarlo da ⭐⭐⭐, hasta dos pasos más ⭐⭐.</p>
@@ -977,7 +1061,9 @@ const Game = {
           const cl = ['tile', !c ? 'empty' : '', c && c !== prev[k] ? 'changed' : '', s.cursor === k ? 'sel' : '', hp === k ? 'hintpos' : ''].join(' ');
           return `<button class="${cl}" data-pos="${k}" aria-label="Casilla ${k + 1}: ${c || 'vacía'}">${c}</button>`;
         }).join('') +
-        `</div><span class="rung-side changes ${changes === 1 ? 'one' : changes > 1 ? 'many' : 'zero'}">${changes ? '±' + changes : ''}</span></div>`;
+        `</div>` + (s.lastError
+          ? `<span class="rung-side"><button class="bulb on" id="btn-why" aria-label="¿Por qué fue inválida?" title="¿Por qué fue inválida?">${ICON.bulb}</button></span>`
+          : `<span class="rung-side changes ${changes === 1 ? 'one' : changes > 1 ? 'many' : 'zero'}">${changes ? '±' + changes : ''}</span>`) + `</div>`;
       html += `<div class="gap-line"></div><div class="ellipsis">· · ·</div>`;
     }
     if (!s.won) {
@@ -991,6 +1077,7 @@ const Game = {
 
     ladder.querySelectorAll('.rung.active .tile').forEach(b => b.addEventListener('click', e => { e.currentTarget.blur(); this.selectCell(+e.currentTarget.dataset.pos); }));
     const br = U.$('#btn-result'); if (br) br.onclick = () => this.showResult();
+    const bw = U.$('#btn-why'); if (bw) bw.onclick = ev => { ev.currentTarget.blur(); this.explainError(); };
 
     const focus = ladder.querySelector('.rung.active') || ladder.querySelector('.rung.won');
     if (focus && s.chain.length !== this.lastRendered) focus.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
