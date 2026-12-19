@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090D16">
+<title>Witonet games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#090D16;color:#E5E7EB;font-family:Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;
+    background-image:radial-gradient(600px 400px at 15% 0%,rgba(34,211,238,.18),transparent 70%),radial-gradient(600px 400px at 100% 30%,rgba(129,140,248,.16),transparent 70%)}
+  main{width:100%;max-width:520px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+  .brand b{font-family:"Space Grotesk",sans-serif;font-size:20px}
+  .dev{font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;color:#22D3EE;border:1px solid rgba(34,211,238,.35);background:rgba(34,211,238,.08);padding:2px 6px;border-radius:6px}
+  h1{font-family:"Space Grotesk",sans-serif;font-size:36px;letter-spacing:-.02em;margin:0 0 6px}
+  p{color:#94A3B8;margin:0 0 24px}
+  a.game{display:block;text-decoration:none;color:inherit;padding:18px 20px;border-radius:18px;background:rgba(17,24,39,.75);border:1px solid rgba(255,255,255,.08);transition:.2s}
+  a.game:hover{border-color:rgba(34,211,238,.5);transform:translateY(-2px)}
+  a.game h2{margin:0 0 4px;font-family:"Space Grotesk",sans-serif;font-size:22px;background:linear-gradient(92deg,#22D3EE,#818CF8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  a.game span{color:#CBD5E1;font-size:14px}
+  footer{margin-top:28px;font-family:"JetBrains Mono",monospace;font-size:11px;color:#475569}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 40 40" fill="none" aria-hidden="true"><defs><linearGradient id="g" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#22D3EE"/><stop offset="1" stop-color="#818CF8"/></linearGradient></defs><path d="M20 2.5 35.2 11.25v17.5L20 37.5 4.8 28.75v-17.5L20 2.5Z" stroke="url(#g)" stroke-width="2.2" stroke-linejoin="round" fill="rgba(34,211,238,.06)"/><path d="M10.5 13.5 15 26.5l5-9 5 9 4.5-13" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <b>Witonet</b><span class="dev">.dev</span>
+  </div>
+  <h1>Juegos</h1>
+  <p>Juegos web hechos por Witonet dev.</p>
+  <a class="game" href="mutabra/"><h2>Mutabra</h2><span>Cambia una letra por turno hasta llegar a la palabra objetivo. Reto diario y práctica infinita.</span></a>
+  <footer>Witonet dev</footer>
+</main>
+</body>
+</html>
